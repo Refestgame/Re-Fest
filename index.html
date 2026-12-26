@@ -135,25 +135,17 @@ function makeBg(){
   const o = document.createElement('canvas'); o.width = o.height = D;
   const g = o.getContext('2d'), c = D/2;
   g.fillStyle = '#050044'; g.fillRect(0,0,D,D);
-  const cols = [['#b5ff52','#1fe8f0','#0a1ae0'],['#0a1ae0','#22e6ff','#a8ff4d'],['#73ff2f','#00b4ff','#1400e0'],
-                ['#1400e0','#1fe8f0','#b5ff52'],['#a8ff4d','#22e6ff','#0a0080'],['#0a0080','#00b4ff','#73ff2f']];
-  const n = 7, R0 = c, rIn = Math.min(W,H)*.34;
-  for (let i=0;i<n;i++){
-    const r = R0 - (R0 - rIn) * i/n, a = i*1.1;
-    const lg = g.createLinearGradient(c+Math.cos(a)*r, c+Math.sin(a)*r, c-Math.cos(a)*r, c-Math.sin(a)*r);
-    const k = cols[i%cols.length]; lg.addColorStop(0,k[0]); lg.addColorStop(.5,k[1]); lg.addColorStop(1,k[2]);
-    g.beginPath(); g.arc(c,c,r,0,7); g.fillStyle = lg; g.fill();
-    // tube shading
-    const band = (R0 - rIn)/n;
-    const rg = g.createRadialGradient(c,c,Math.max(0,r-band),c,c,r);
-    rg.addColorStop(0,'rgba(5,0,68,.75)'); rg.addColorStop(.55,'rgba(5,0,68,0)'); rg.addColorStop(1,'rgba(5,0,68,.35)');
-    g.fillStyle = rg; g.fill();
+  // nền gọn: xanh navy trơn, sáng nhẹ ở giữa, vài vòng tròn mảnh mờ theo KV
+  const rIn = Math.min(W,H)*.34;
+  const cg = g.createRadialGradient(c,c,0,c,c,c);
+  cg.addColorStop(0,'#0b0a7a'); cg.addColorStop(.45,'#070460'); cg.addColorStop(1,'#050044');
+  g.fillStyle = cg; g.fillRect(0,0,D,D);
+  const rings = [[1,'#a8ff4d'],[1.45,'#22e6ff'],[1.95,'#73ff2f'],[2.5,'#00b4ff']];
+  for (const [k,col] of rings){
+    g.beginPath(); g.arc(c,c,rIn*k,0,7);
+    g.strokeStyle = col; g.globalAlpha = .1; g.lineWidth = Math.max(2, rIn*.05); g.stroke();
   }
-  const cg = g.createRadialGradient(c,c,0,c,c,rIn);
-  cg.addColorStop(0,'#0a0080'); cg.addColorStop(.8,'#060056'); cg.addColorStop(1,'#050044');
-  g.beginPath(); g.arc(c,c,rIn,0,7); g.fillStyle = cg; g.fill();
-  // dim so the falling lime letters stay readable
-  g.fillStyle = 'rgba(5,0,68,.5)'; g.fillRect(0,0,D,D);
+  g.globalAlpha = 1;
   bg = o;
 }
 
@@ -365,7 +357,10 @@ function draw(t){
     // ghép đủ RE: thì nền sáng lên rồi dịu lại
     const f = Math.sin(Math.min(1, st.flash) * Math.PI / 2);
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = f * .75; ctx.drawImage(bg, -bgSize/2, -bgSize/2);
+    ctx.globalAlpha = f; ctx.drawImage(bg, -bgSize/2, -bgSize/2);
+    const gl = ctx.createRadialGradient(0,0,0,0,0,Math.max(W,H)*.7);
+    gl.addColorStop(0,`rgba(120,255,200,${.28*f})`); gl.addColorStop(.5,`rgba(34,230,255,${.12*f})`); gl.addColorStop(1,'rgba(34,230,255,0)');
+    ctx.fillStyle = gl; ctx.fillRect(-bgSize/2,-bgSize/2,bgSize,bgSize);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
   ctx.restore();
