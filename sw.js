@@ -1,5 +1,5 @@
 // Lưu game vào máy để chơi được cả khi mất mạng
-const CACHE = 'refest-game-v1';
+const CACHE = 'refest-game-v2';
 const FILES = ['./', 'index.html', 'SpaceHabitat.otf', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'icon-180.png', 'favicon.png'];
 
@@ -15,7 +15,7 @@ self.addEventListener('activate', e => {
 
 // Mạng trước, mất mạng thì lấy bản đã lưu
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
     fetch(e.request).then(r => {
       const copy = r.clone();
