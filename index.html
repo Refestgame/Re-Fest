@@ -572,12 +572,21 @@ function renderTop(){
   $('top').innerHTML = html;
   for (const b of document.querySelectorAll('.lbopen')) b.hidden = false;
 }
-for (const b of document.querySelectorAll('.lbopen')) b.onclick = () => { $('lb').showModal(); loadTop(); };
+for (const b of document.querySelectorAll('.lbopen')) b.onclick = () => { $('lb').showModal(); loadTop(10000); };
 $('lbclose').onclick = () => $('lb').close();
 $('lb').addEventListener('click', e => { if (e.target === $('lb')) $('lb').close(); });
-function loadTop(){
+// Đông người: không hỏi bảng xếp hạng quá dày, mỗi máy tối đa 1 lần / 10 giây, không gửi chồng
+let lbBusy = false, lbLast = 0;
+function loadTop(minGap = 10000){
   if (!LB_URL || /^__/.test(LB_URL)) return;
-  fetch(LB_URL).then(r => r.json()).then(d => { if (d && d.ok && Array.isArray(d.top)){ lbTop = d.top; renderTop(); } }).catch(() => {});
+  if (lbBusy || Date.now() - lbLast < minGap) return;
+  lbBusy = true; lbLast = Date.now();
+  fetch(LB_URL).then(r => r.json()).then(d => { if (d && d.ok && Array.isArray(d.top)){ lbTop = d.top; renderTop(); } })
+    .catch(() => {}).finally(() => { lbBusy = false; });
+}
+function pollTop(){
+  // làm mới khoảng 60-80 giây một lần, lệch ngẫu nhiên để 1000 máy không hỏi cùng lúc
+  setTimeout(() => { if (!running && !document.hidden) loadTop(30000); pollTop(); }, 60000 + Math.random()*20000);
 }
 const errText = { slow_down: 'Bạn vừa lưu điểm, đợi vài giây rồi thử lại.', busy: 'Đang đông người, bạn thử lại sau ít giây.',
   name: 'Bạn nhập tên trước nhé.', score: 'Điểm này không lưu được.', sets: 'Điểm này không lưu được.' };
@@ -589,9 +598,18 @@ $('saveform').addEventListener('submit', e => {
   if (saved || !st) return;
   try { localStorage.setItem('refest-name', name); } catch(e){}
   $('lbsend').disabled = true; $('lbmsg').textContent = 'Đang lưu...';
-  fetch(LB_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                  body: JSON.stringify({ name, score: st.score, sets: st.sets }) })
-    .then(r => r.json()).then(d => {
+  const body = JSON.stringify({ name, score: st.score, sets: st.sets });
+  const waits = [2000, 4000, 8000, 15000];
+  // lúc đông, máy chủ báo bận thì tự thử lại vài lần, mỗi lần chờ lâu hơn
+  const attempt = n => fetch(LB_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body })
+    .then(r => r.json()).catch(() => ({ ok: false, error: 'net' }))
+    .then(d => {
+      const retry = d && !d.ok && ['busy','slow_down','net'].includes(d.error) && n < waits.length;
+      if (!retry) return d;
+      $('lbmsg').textContent = 'Đang đông người, mình tự thử lưu lại...';
+      return new Promise(res => setTimeout(res, waits[n] + Math.random()*1500)).then(() => attempt(n + 1));
+    });
+  attempt(0).then(d => {
       if (d && d.ok){
         saved = true; lastSaved = name; $('saveform').hidden = true;
         if (Array.isArray(d.top)){ lbTop = d.top; renderTop(); }
@@ -599,9 +617,11 @@ $('saveform').addEventListener('submit', e => {
         $('lbmsg').textContent = rank >= 0 ? `Đã lưu! Bạn đang đứng thứ ${rank+1}.` : 'Đã lưu điểm của bạn.';
         cardRank = rank >= 0 ? rank + 1 : 0; drawCard();
       } else {
-        $('lbsend').disabled = false; $('lbmsg').textContent = errText[d && d.error] || 'Chưa lưu được, bạn thử lại nhé.';
+        $('lbsend').disabled = false;
+        $('lbmsg').textContent = d && d.error === 'net' ? 'Mạng đang chập chờn, chưa lưu được. Bạn bấm Lưu điểm lại nhé.'
+          : (errText[d && d.error] || 'Chưa lưu được, bạn bấm Lưu điểm lại nhé.');
       }
-    }).catch(() => { $('lbsend').disabled = false; $('lbmsg').textContent = 'Không có mạng, chưa lưu được điểm.'; });
+    });
 });
 
 // ---------- e-card vinh danh ----------
@@ -734,8 +754,8 @@ function boot(d){
   resize();
   raf = requestAnimationFrame(frame);
   $('play').focus({preventScroll:true});
-  loadTop();
-  setInterval(() => { if (!running && !document.hidden) loadTop(); }, 20000);
+  setTimeout(() => loadTop(0), Math.random()*3000);
+  pollTop();
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 }
