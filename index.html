@@ -176,7 +176,8 @@ $('lgBug').innerHTML = `<g fill="none" stroke="#22e6ff" stroke-width="2.4" strok
 
 // ---------- background: KV rings ----------
 function makeBg(){
-  const D = Math.ceil(Math.hypot(W, H)) + 40;
+  // tâm xoay ở 42% chiều cao, nên phải phủ tới góc dưới xa nhất ở mọi góc xoay
+  const D = 2 * Math.ceil(Math.hypot(W/2, H*.58)) + 40;
   bgSize = D;
   const o = document.createElement('canvas'); o.width = o.height = D;
   const g = o.getContext('2d'), c = D/2;
@@ -397,6 +398,8 @@ function lime(x0,y0,x1,y1){
 
 function draw(t){
   ctx.setTransform(DPR,0,0,DPR,0,0);
+  // xóa sạch khung cũ trước, để không còn confetti đọng ở góc
+  ctx.fillStyle = '#050044'; ctx.fillRect(0, 0, W, H);
   // background, slowly turning
   ctx.save();
   ctx.translate(W/2, H*.42); ctx.rotate(t*.00005);
