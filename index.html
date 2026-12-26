@@ -21,7 +21,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--navy);color:var(--ink);overflow:hidden;
   font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .hud{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;
   padding:12px 16px;pointer-events:none;font-family:"Space Habitat",system-ui,sans-serif}
 .hud b{display:block;font-size:30px;line-height:1;color:var(--lime);font-weight:400}
@@ -46,16 +46,38 @@ button.go{font:400 20px "Space Habitat",system-ui,sans-serif;color:var(--navy);b
 button.go:focus-visible,#mute:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
 .score{font:400 64px/1 "Space Habitat",system-ui,sans-serif;color:var(--lime)}
 .stats{color:#c9ceff;font-size:15px}
-.card{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(100%,340px)}
+.card{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%}
 .card h2{margin:6px 0 0;font:400 16px "Space Habitat",system-ui,sans-serif;color:var(--cyan)}
-#ecard{height:min(56vh,480px);width:auto;aspect-ratio:9/16;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.45),0 0 0 1px #2a2f9a;background:#0a0080}
+#ecard{display:block;flex:none;height:min(58vh,560px);height:min(58dvh,560px);width:auto;aspect-ratio:9/16;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.45),0 0 0 1px #2a2f9a;background:#0a0080}
 .cardbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .cardbtns button,.cardbtns label{font:15px system-ui,sans-serif;font-weight:600;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #3a3fb0;background:#0a0560;color:#fff;display:inline-flex;align-items:center;cursor:pointer}
+.cardbtns button,.cardbtns label{white-space:nowrap;padding:0 13px}
 .cardbtns .pri{background:linear-gradient(90deg,#c1ff5e,#73ff2f);color:var(--navy);border:0}
 .cardbtns [hidden]{display:none}
 .cardbtns label:focus-within,.cardbtns button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 .note{font-size:12px;color:#8f96e8;margin:0;max-width:320px}
 .over{overflow-y:auto;justify-content:safe center}
+.over>*{flex-shrink:0}
+/* màn hết giờ: nền trơn, không thấy game phía sau, card là chính */
+#end{background:var(--navy);gap:12px;padding:16px 20px 28px}
+#end .stats{font-size:15px;color:#dfe3ff}
+#end .stats b{color:var(--lime);font-weight:600}
+#lbmsg:empty{display:none}
+.lbopen,.lbclose{font:600 15px system-ui,sans-serif;min-height:44px;padding:0 20px;border-radius:12px;border:1px solid #3a3fb0;background:#0a0560;color:var(--cyan);cursor:pointer}
+.lbopen[hidden]{display:none}
+/* mọi hàng nút ở màn hết giờ thẳng cùng một cột */
+#end{--col:min(100%,328px)}
+#end .cardbtns{width:var(--col);flex-wrap:nowrap}
+#end .cardbtns button,#end .cardbtns label{flex:1 1 0;justify-content:center;padding:0 4px;font-size:14px}
+#end .save,#end .go,#end .lbopen{width:var(--col)}
+#end .save input,#end .save button{height:46px;margin:0}
+#end .go{margin-top:4px}
+@media (max-width:340px){#end .cardbtns button,#end .cardbtns label{font-size:13px;padding:0 2px}}
+.lbopen:focus-visible,.lbclose:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+#lb{width:min(88vw,360px);max-height:80vh;padding:20px;border:1px solid #3a3fb0;border-radius:18px;background:var(--navy);color:var(--ink);text-align:center;overflow:auto}
+#lb::backdrop{background:rgba(5,0,68,.85)}
+#lb .board{width:100%;margin-bottom:16px;font-size:16px}
+#lb .board li{padding:9px 4px}
 .board{width:min(100%,320px);text-align:left;font-size:14px;color:#dfe3ff}
 .board[hidden]{display:none}
 .board h2{margin:0 0 6px;font:400 16px "Space Habitat",system-ui,sans-serif;color:var(--cyan);text-align:center}
@@ -95,32 +117,34 @@ button.go:focus-visible,#mute:focus-visible{outline:3px solid var(--cyan);outlin
     <span><svg viewBox="0 0 40 40" id="lgBug"></svg>−3 giây</span>
   </div>
   <button class="go" id="play" type="button">Bắt đầu</button>
-  <div class="board" id="board1" hidden><h2>Bảng xếp hạng</h2><ol id="top1"></ol></div>
+  <button class="lbopen" type="button" hidden>Bảng xếp hạng</button>
 </div>
 
 <div class="over" id="end" hidden>
-  <h1>Hết giờ</h1>
-  <div class="score" id="final">0</div>
-  <div class="stats" id="fstats"></div>
-  <form class="save" id="saveform" hidden>
-    <input id="lbname" maxlength="20" autocomplete="nickname" placeholder="Tên của bạn" aria-label="Tên của bạn">
-    <button id="lbsend" type="submit">Lưu điểm</button>
-  </form>
-  <p id="lbmsg" aria-live="polite"></p>
-  <button class="go" id="again" type="button">Chơi lại</button>
+  <div class="stats"><b>Hết giờ!</b> <span id="fstats"></span></div>
   <section class="card" aria-label="E-card vinh danh">
-    <h2>E-card của bạn</h2>
-    <canvas id="ecard" width="1080" height="1920" aria-label="E-card vinh danh có tên và điểm của bạn"></canvas>
+    <canvas id="ecard" width="1080" height="1920" role="img" aria-label="E-card vinh danh có tên và điểm của bạn"></canvas>
     <div class="cardbtns">
       <label for="photo" id="photolbl">Thêm ảnh<input type="file" id="photo" accept="image/*" hidden></label>
       <button type="button" id="nophoto" hidden>Bỏ ảnh</button>
       <button type="button" class="pri" id="savecard">Lưu ảnh</button>
       <button type="button" id="sharecard" hidden>Chia sẻ</button>
     </div>
-    <p class="note">Ảnh chỉ ghép trên điện thoại của bạn, không gửi đi đâu.</p>
   </section>
-  <div class="board" id="board2" hidden><h2>Bảng xếp hạng</h2><ol id="top2"></ol></div>
+  <form class="save" id="saveform" hidden>
+    <input id="lbname" maxlength="20" autocomplete="nickname" placeholder="Tên của bạn" aria-label="Tên của bạn">
+    <button id="lbsend" type="submit">Lưu điểm</button>
+  </form>
+  <p id="lbmsg" aria-live="polite"></p>
+  <button class="go" id="again" type="button">Chơi lại</button>
+  <button class="lbopen" type="button" hidden>Bảng xếp hạng</button>
+  <p class="note">Ảnh chỉ ghép trên điện thoại của bạn, không gửi đi đâu.</p>
 </div>
+
+<dialog id="lb" aria-labelledby="lbtitle">
+  <div class="board"><h2 id="lbtitle">Bảng xếp hạng</h2><ol id="top"></ol></div>
+  <button type="button" class="lbclose" id="lbclose">Đóng</button>
+</dialog>
 
 <script>
 {
@@ -522,8 +546,7 @@ function endGame(){
   const isBest = st.score > best;
   if (isBest){ best = st.score; try { localStorage.setItem('refest-best', best); } catch(e){} }
   window.claude?.hot?.snapshot?.(() => ({ best }));
-  $('final').textContent = st.score;
-  $('fstats').textContent = `Ghép được ${st.sets} lần RE:FEST · ` + (isBest ? 'Kỷ lục mới!' : `Kỷ lục: ${best}`);
+  $('fstats').textContent = (isBest ? 'Kỷ lục mới!' : `Kỷ lục: ${best}`);
   st.items = [];
   $('hud').hidden = true; $('end').hidden = false;
   saved = false; $('lbmsg').textContent = ''; $('lbsend').disabled = false;
@@ -532,7 +555,7 @@ function endGame(){
   loadTop();
   cardScore = st.score; cardSets = st.sets; cardRank = 0; refreshCard();
   tone(392,.2,'triangle',.1); tone(262,.35,'triangle',.1,.18);
-  $('again').focus();
+  $('end').scrollTop = 0; $('again').focus({ preventScroll: true });
 }
 
 // ---------- leaderboard ----------
@@ -542,9 +565,12 @@ function renderTop(){
   const html = lbTop.length
     ? lbTop.map((r,i) => `<li class="${lastSaved && r.name.toLowerCase() === lastSaved.toLowerCase() ? 'me' : ''}"><b>${i+1}</b><span>${esc(r.name)}</span><i>${Number(r.score)||0}</i></li>`).join('')
     : '<li class="empty">Chưa có ai, bạn là người đầu tiên!</li>';
-  for (const id of ['top1','top2']) $(id).innerHTML = html;
-  $('board1').hidden = $('board2').hidden = false;
+  $('top').innerHTML = html;
+  for (const b of document.querySelectorAll('.lbopen')) b.hidden = false;
 }
+for (const b of document.querySelectorAll('.lbopen')) b.onclick = () => { $('lb').showModal(); loadTop(); };
+$('lbclose').onclick = () => $('lb').close();
+$('lb').addEventListener('click', e => { if (e.target === $('lb')) $('lb').close(); });
 function loadTop(){
   if (!LB_URL || /^__/.test(LB_URL)) return;
   fetch(LB_URL).then(r => r.json()).then(d => { if (d && d.ok && Array.isArray(d.top)){ lbTop = d.top; renderTop(); } }).catch(() => {});
@@ -630,10 +656,6 @@ function drawCard(){
     cardText(`${cardSets} × RE:FEST`, bx, by + 60, 600, A, 24, 190, '#0a0080');
     if (cardRank) cardText(`RANK #${cardRank}`, bx, by + 92, 800, A, 24, 180, '#0a0080');
   }
-  // chân thẻ: nơi chơi game
-  cx2.save(); cx2.shadowColor = 'rgba(0,0,40,.8)'; cx2.shadowBlur = 10;
-  cardText('PLAY AT ' + (location.host + location.pathname).replace(/\/$/, '').toUpperCase(), 540, 1890, 600, A, 26, 960, '#ffffff');
-  cx2.restore();
 }
 function refreshCard(){
   if (document.fonts && document.fonts.load){
