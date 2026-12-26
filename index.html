@@ -112,7 +112,7 @@ button.go:focus-visible,#mute:focus-visible{outline:3px solid var(--cyan);outlin
   <h1>Hứng chữ RE:FEST</h1>
   <p>Kéo chữ R qua lại để hứng chữ e và hai dấu chấm. Hứng đủ là ghép thành RE:FEST, được cộng điểm và thêm 2 giây.</p>
   <div class="legend">
-    <span><svg viewBox="0 0 40 40" id="lgE"></svg>+10</span>
+    <span><svg viewBox="0 0 40 40" id="lgE"></svg>+15</span>
     <span><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="8" fill="#a8ff4d"/></svg>+10</span>
     <span><svg viewBox="0 0 40 40" id="lgBug"></svg>−3 giây</span>
   </div>
@@ -370,7 +370,8 @@ function catchItem(it, left, top){
   }
   const [sx, sy] = SLOT[key];
   st.slots[key] = { t: 0, dx: px - sx, dy: py - sy };
-  st.score += 10; addPop(it.x, it.y - 20, '+10', '#a8ff4d');
+  const pts = key === 'e' ? 15 : 10;   // chữ e hơn dấu chấm 5 điểm
+  st.score += pts; addPop(it.x, it.y - 20, '+' + pts, '#a8ff4d');
   tone(key === 'e' ? 784 : 1046, .1, 'triangle', .1);
   if (st.slots.e && st.slots.d1 && st.slots.d2){
     st.sets++; st.score += 100; st.time += 2; st.fest = 1.25; st.flash = 1;

@@ -1,5 +1,5 @@
 // Lưu game vào máy để chơi được cả khi mất mạng
-const CACHE = 'refest-game-v5';
+const CACHE = 'refest-game-v6';
 const FILES = ['./', 'index.html', 'SpaceHabitat.otf', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'icon-180.png', 'favicon.png',
   'Alexandria.woff2', 'Montserrat-ExtraBold.woff2', 'ecard-bg.jpg',
