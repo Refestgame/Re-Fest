@@ -1,7 +1,10 @@
 // Lưu game vào máy để chơi được cả khi mất mạng
-const CACHE = 'refest-game-v2';
+const CACHE = 'refest-game-v3';
 const FILES = ['./', 'index.html', 'SpaceHabitat.otf', 'manifest.webmanifest',
-  'icon-192.png', 'icon-512.png', 'icon-180.png', 'favicon.png'];
+  'icon-192.png', 'icon-512.png', 'icon-180.png', 'favicon.png',
+  'Alexandria.woff2', 'Montserrat-ExtraBold.woff2', 'ecard-bg.jpg',
+  'confetti/c1.png', 'confetti/c2.png', 'confetti/c3.png', 'confetti/c4.png',
+  'confetti/c5.png', 'confetti/c6.png', 'confetti/c7.png', 'confetti/c8.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

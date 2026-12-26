@@ -15,6 +15,8 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
 @font-face{font-family:"Space Habitat";src:url("SpaceHabitat.otf") format("opentype");font-display:swap}
+@font-face{font-family:"Alexandria";src:url("Alexandria.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"MontserratXB";src:url("Montserrat-ExtraBold.woff2") format("woff2");font-weight:800;font-display:swap}
 :root{color-scheme:dark;--navy:#050044;--deep:#0a0080;--lime:#a8ff4d;--green:#73ff2f;--cyan:#22e6ff;--ink:#f2f4ff}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--navy);color:var(--ink);overflow:hidden;
@@ -44,6 +46,15 @@ button.go{font:400 20px "Space Habitat",system-ui,sans-serif;color:var(--navy);b
 button.go:focus-visible,#mute:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
 .score{font:400 64px/1 "Space Habitat",system-ui,sans-serif;color:var(--lime)}
 .stats{color:#c9ceff;font-size:15px}
+.card{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(100%,340px)}
+.card h2{margin:6px 0 0;font:400 16px "Space Habitat",system-ui,sans-serif;color:var(--cyan)}
+#ecard{height:min(56vh,480px);width:auto;aspect-ratio:9/16;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.45),0 0 0 1px #2a2f9a;background:#0a0080}
+.cardbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.cardbtns button,.cardbtns label{font:15px system-ui,sans-serif;font-weight:600;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #3a3fb0;background:#0a0560;color:#fff;display:inline-flex;align-items:center;cursor:pointer}
+.cardbtns .pri{background:linear-gradient(90deg,#c1ff5e,#73ff2f);color:var(--navy);border:0}
+.cardbtns [hidden]{display:none}
+.cardbtns label:focus-within,.cardbtns button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.note{font-size:12px;color:#8f96e8;margin:0;max-width:320px}
 .over{overflow-y:auto;justify-content:safe center}
 .board{width:min(100%,320px);text-align:left;font-size:14px;color:#dfe3ff}
 .board[hidden]{display:none}
@@ -97,6 +108,17 @@ button.go:focus-visible,#mute:focus-visible{outline:3px solid var(--cyan);outlin
   </form>
   <p id="lbmsg" aria-live="polite"></p>
   <button class="go" id="again" type="button">Chơi lại</button>
+  <section class="card" aria-label="E-card vinh danh">
+    <h2>E-card của bạn</h2>
+    <canvas id="ecard" width="1080" height="1920" aria-label="E-card vinh danh có tên và điểm của bạn"></canvas>
+    <div class="cardbtns">
+      <label for="photo" id="photolbl">Thêm ảnh<input type="file" id="photo" accept="image/*" hidden></label>
+      <button type="button" id="nophoto" hidden>Bỏ ảnh</button>
+      <button type="button" class="pri" id="savecard">Lưu ảnh</button>
+      <button type="button" id="sharecard" hidden>Chia sẻ</button>
+    </div>
+    <p class="note">Ảnh chỉ ghép trên điện thoại của bạn, không gửi đi đâu.</p>
+  </section>
   <div class="board" id="board2" hidden><h2>Bảng xếp hạng</h2><ol id="top2"></ol></div>
 </div>
 
@@ -248,12 +270,14 @@ function spawn(){
 }
 
 const CONF_COL = ['#a8ff4d','#73ff2f','#22e6ff','#ffffff','#00b4ff','#c1ff5e'];
+const confImgs = [1,2,3,4,5,6,7,8].map(i => { const im = new Image(); im.src = `confetti/c${i}.png`; return im; });
 function confetti(x, y){
   const n = matchMedia('(prefers-reduced-motion: reduce)').matches ? 20 : 80;
   for (let i = 0; i < n; i++){
     const a = -Math.PI/2 + (Math.random() - .5) * 2.2, v = 380 + Math.random()*520;
     st.conf.push({ x: x + (Math.random()-.5)*60, y, vx: Math.cos(a)*v, vy: Math.sin(a)*v, r: Math.random()*6, vr: (Math.random()-.5)*14,
-                   w: 5 + Math.random()*6, h: 3 + Math.random()*4, c: CONF_COL[i % CONF_COL.length], t: 0, life: 1.4 + Math.random()*.8 });
+                   w: 5 + Math.random()*6, h: 3 + Math.random()*4, c: CONF_COL[i % CONF_COL.length], t: 0, life: 1.4 + Math.random()*.8,
+                   img: confImgs[i % confImgs.length], s: 24 + Math.random()*26, tb: Math.random()*6 });
   }
 }
 
@@ -430,7 +454,15 @@ function draw(t){
   for (const c of st.conf){
     ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r);
     ctx.globalAlpha = Math.min(1, (c.life - c.t) / .4);
-    ctx.fillStyle = c.c; ctx.fillRect(-c.w/2, -c.h/2, c.w, c.h * Math.abs(Math.cos(c.r*1.7)) + 1);
+    const im = c.img;
+    if (im && im.complete && im.naturalWidth){
+      // mảnh confetti lấy từ Ecard RE:FEST, lật nhẹ như đang bay
+      const k = c.s / Math.max(im.naturalWidth, im.naturalHeight);
+      ctx.scale(1, .35 + .65*Math.abs(Math.cos(c.tb + c.t*7)));
+      ctx.drawImage(im, -im.naturalWidth*k/2, -im.naturalHeight*k/2, im.naturalWidth*k, im.naturalHeight*k);
+    } else {
+      ctx.fillStyle = c.c; ctx.fillRect(-c.w/2, -c.h/2, c.w, c.h * Math.abs(Math.cos(c.r*1.7)) + 1);
+    }
     ctx.restore();
   }
   ctx.globalAlpha = 1;
@@ -498,6 +530,7 @@ function endGame(){
   const lbOn = LB_URL && !/^__/.test(LB_URL);
   $('saveform').hidden = !(lbOn && st.score > 0);
   loadTop();
+  cardScore = st.score; cardSets = st.sets; cardRank = 0; refreshCard();
   tone(392,.2,'triangle',.1); tone(262,.35,'triangle',.1,.18);
   $('again').focus();
 }
@@ -534,11 +567,109 @@ $('saveform').addEventListener('submit', e => {
         if (Array.isArray(d.top)){ lbTop = d.top; renderTop(); }
         const rank = lbTop.findIndex(r => r.name.toLowerCase() === name.toLowerCase() && Number(r.score) === st.score);
         $('lbmsg').textContent = rank >= 0 ? `Đã lưu! Bạn đang đứng thứ ${rank+1}.` : 'Đã lưu điểm của bạn.';
+        cardRank = rank >= 0 ? rank + 1 : 0; drawCard();
       } else {
         $('lbsend').disabled = false; $('lbmsg').textContent = errText[d && d.error] || 'Chưa lưu được, bạn thử lại nhé.';
       }
     }).catch(() => { $('lbsend').disabled = false; $('lbmsg').textContent = 'Không có mạng, chưa lưu được điểm.'; });
 });
+
+// ---------- e-card vinh danh ----------
+const card = $('ecard'), cx2 = card.getContext('2d');
+const cardBg = new Image(); cardBg.src = 'ecard-bg.jpg';
+let photo = null, cardRank = 0, cardScore = 0, cardSets = 0;
+const CIR = { x: 535.7, y: 1003.8, r: 258 };
+function fitFont(text, weight, family, size, maxW){
+  do { cx2.font = `${weight} ${size}px ${family}`; if (cx2.measureText(text).width <= maxW) break; size -= 2; } while (size > 12);
+  return size;
+}
+function cardText(text, x, y, weight, family, size, maxW, color){
+  fitFont(text, weight, family, size, maxW);
+  cx2.fillStyle = color; cx2.fillText(text, x, y);
+}
+function drawCard(){
+  const A = '"Alexandria", system-ui, sans-serif', M = '"MontserratXB", "Alexandria", system-ui, sans-serif';
+  cx2.setTransform(1,0,0,1,0,0); cx2.textAlign = 'center'; cx2.textBaseline = 'alphabetic';
+  if (cardBg.complete && cardBg.naturalWidth) cx2.drawImage(cardBg, 0, 0, 1080, 1920);
+  else { cx2.fillStyle = '#1208d8'; cx2.fillRect(0, 0, 1080, 1920); }
+  const name = ($('lbname').value.trim() || 'RE:FEST player').toUpperCase();
+  // tiêu đề thách thức
+  cx2.save(); cx2.shadowColor = 'rgba(0,0,40,.6)'; cx2.shadowBlur = 18; cx2.shadowOffsetY = 6;
+  cardText('CAN YOU BEAT MY SCORE?', 540, 548, 800, A, 62, 900, '#91ff41');
+  cx2.restore();
+  cardText(name, 540, 612, 400, A, 40, 860, '#ffffff');
+  // khung tròn
+  cx2.save(); cx2.beginPath(); cx2.arc(CIR.x, CIR.y, CIR.r, 0, 7); cx2.clip();
+  if (photo){
+    const k = Math.max(2*CIR.r / photo.naturalWidth, 2*CIR.r / photo.naturalHeight);
+    const w = photo.naturalWidth*k, h = photo.naturalHeight*k;
+    cx2.drawImage(photo, CIR.x - w/2, CIR.y - h/2, w, h);
+  } else {
+    const g = cx2.createRadialGradient(CIR.x, CIR.y - 60, 20, CIR.x, CIR.y, CIR.r);
+    g.addColorStop(0, '#2a1cf0'); g.addColorStop(.7, '#0d0890'); g.addColorStop(1, '#070460');
+    cx2.fillStyle = g; cx2.fillRect(CIR.x - CIR.r, CIR.y - CIR.r, 2*CIR.r, 2*CIR.r);
+    cardText('SCORE', CIR.x, CIR.y - 112, 700, A, 46, 300, '#22e6ff');
+    cx2.save(); cx2.shadowColor = 'rgba(168,255,77,.45)'; cx2.shadowBlur = 30;
+    cardText(String(cardScore), CIR.x, CIR.y + 52, 800, M, 190, 400, '#a8ff4d');
+    cx2.restore();
+    cardText(`${cardSets} × RE:FEST`, CIR.x, CIR.y + 122, 600, A, 40, 360, '#ffffff');
+    if (cardRank) cardText(`RANK #${cardRank}`, CIR.x, CIR.y + 178, 800, A, 40, 300, '#a8ff4d');
+  }
+  cx2.restore();
+  if (photo){
+    // huy hiệu điểm khi có ảnh
+    const bx = 818, by = 772, br = 128;
+    cx2.save(); cx2.shadowColor = 'rgba(0,0,40,.5)'; cx2.shadowBlur = 24; cx2.shadowOffsetY = 8;
+    const g = cx2.createLinearGradient(bx - br, by - br, bx + br, by + br);
+    g.addColorStop(0, '#c1ff5e'); g.addColorStop(1, '#5cff2f');
+    cx2.beginPath(); cx2.arc(bx, by, br, 0, 7); cx2.fillStyle = g; cx2.fill();
+    cx2.restore();
+    cx2.lineWidth = 6; cx2.strokeStyle = '#ffffff'; cx2.stroke();
+    cardText('SCORE', bx, by - 52, 700, A, 28, 180, '#0a0080');
+    cardText(String(cardScore), bx, by + 22, 800, M, 76, 200, '#050044');
+    cardText(`${cardSets} × RE:FEST`, bx, by + 60, 600, A, 24, 190, '#0a0080');
+    if (cardRank) cardText(`RANK #${cardRank}`, bx, by + 92, 800, A, 24, 180, '#0a0080');
+  }
+  // chân thẻ: nơi chơi game
+  cx2.save(); cx2.shadowColor = 'rgba(0,0,40,.8)'; cx2.shadowBlur = 10;
+  cardText('PLAY AT ' + (location.host + location.pathname).replace(/\/$/, '').toUpperCase(), 540, 1890, 600, A, 26, 960, '#ffffff');
+  cx2.restore();
+}
+function refreshCard(){
+  if (document.fonts && document.fonts.load){
+    Promise.all([document.fonts.load('800 40px "Alexandria"'), document.fonts.load('400 40px "Alexandria"'), document.fonts.load('800 40px "MontserratXB"')])
+      .then(drawCard, drawCard);
+  } else drawCard();
+}
+cardBg.onload = () => { if (!$('end').hidden) refreshCard(); };
+$('lbname').addEventListener('input', () => { if (!$('end').hidden) drawCard(); });
+$('photo').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const im = new Image();
+  im.onload = () => { photo = im; $('nophoto').hidden = false; $('photolbl').firstChild.textContent = 'Đổi ảnh'; drawCard(); };
+  im.src = URL.createObjectURL(f);
+  e.target.value = '';
+});
+$('nophoto').onclick = () => { photo = null; $('nophoto').hidden = true; $('photolbl').firstChild.textContent = 'Thêm ảnh'; drawCard(); };
+function cardBlob(){ return new Promise(res => card.toBlob(res, 'image/png')); }
+$('savecard').onclick = () => {
+  cardBlob().then(b => {
+    if (!b) return;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'REFEST-ecard.png';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  });
+};
+try {
+  const test = new File([''], 'x.png', { type: 'image/png' });
+  $('sharecard').hidden = !(navigator.canShare && navigator.canShare({ files: [test] }));
+} catch(e){}
+$('sharecard').onclick = () => {
+  cardBlob().then(b => {
+    if (!b) return;
+    const file = new File([b], 'REFEST-ecard.png', { type: 'image/png' });
+    navigator.share({ files: [file], text: 'Can you beat my score? #REFEST' }).catch(() => {});
+  });
+};
 
 // ---------- input ----------
 let drag = null;
