@@ -176,7 +176,52 @@ function tone(f, d=.09, type='sine', v=.12, when=0){
   g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
   o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + .02);
 }
-$('mute').onclick = () => { muted = !muted; $('mute').textContent = 'Âm thanh: ' + (muted ? 'tắt' : 'bật'); };
+$('mute').onclick = () => {
+  muted = !muted; $('mute').textContent = 'Âm thanh: ' + (muted ? 'tắt' : 'bật');
+  if (mGain && ac) mGain.gain.setTargetAtTime(muted ? 0 : MUSIC_VOL, ac.currentTime, .1);
+};
+
+// ---------- nhạc nền tự viết: nhẹ, vui, lặp lại ----------
+const MUSIC_VOL = .055, BEAT = 60/104;
+// C - Am - F - G, mỗi hợp âm 1 nhịp 4 phách
+const CHORDS = [[261.63,329.63,392.00],[220.00,261.63,329.63],[174.61,220.00,261.63],[196.00,246.94,293.66]];
+const ARP = [0,1,2,1,0,2,1,2];
+let mGain = null, mTimer = 0, mNext = 0, mStep = 0;
+function mNote(f, t, d, type, v){
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .02);
+  g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g).connect(mGain); o.start(t); o.stop(t + d + .05);
+}
+function musicTick(){
+  while (mNext < ac.currentTime + .25){
+    const bar = Math.floor(mStep/8) % 4, s = mStep % 8, ch = CHORDS[bar], t = mNext;
+    mNote(ch[ARP[s]] * 2, t, BEAT*.9, 'sine', .55);                    // giai điệu rải nhẹ
+    if (s === 0 || s === 4) mNote(ch[0] / 2, t, BEAT*1.8, 'triangle', .7); // bass
+    if (s === 0) ch.forEach(f => mNote(f, t, BEAT*3.8, 'sine', .16));      // nền hợp âm
+    mNext += BEAT/2; mStep++;
+  }
+}
+function startMusic(){
+  if (!ac) return;
+  stopMusic(true);
+  mGain = ac.createGain(); mGain.gain.value = 0; mGain.connect(ac.destination);
+  mGain.gain.setTargetAtTime(muted ? 0 : MUSIC_VOL, ac.currentTime, .4);
+  mNext = ac.currentTime + .1; mStep = 0;
+  mTimer = setInterval(musicTick, 50); musicTick();
+}
+function stopMusic(now){
+  clearInterval(mTimer); mTimer = 0;
+  if (!mGain || !ac) return;
+  const g = mGain; mGain = null;
+  g.gain.setTargetAtTime(0, ac.currentTime, now ? .02 : .3);
+  setTimeout(() => g.disconnect(), 2000);
+}
+function bing(){
+  // tiếng "bing" báo đã ghép đủ RE:FEST
+  [[1318.5,0,.5],[2637,0,.12],[1760,.09,.4],[3520,.09,.08]].forEach(([f,w,v]) => tone(f, 1.1, 'sine', v*.32, w));
+}
 
 // ---------- state ----------
 let st = null, best = 0, raf = 0, last = 0, running = false;
@@ -184,7 +229,7 @@ try { best = +localStorage.getItem('refest-best') || 0; } catch(e){}
 
 function newGame(){
   st = { x: W/2, tx: W/2, time: ROUND, score: 0, sets: 0, items: [], slots: {e:null,d1:null,d2:null},
-         spawnT: .4, fest: 0, shake: 0, flash: 0, pops: [], speed: 1, elapsed: 0, bugHit: 0 };
+         spawnT: .4, fest: 0, shake: 0, flash: 0, pops: [], conf: [], speed: 1, elapsed: 0, bugHit: 0 };
 }
 
 function catcherTop(){ return H - (LOGO_BOTTOM - OY) * s - Math.max(18, H*.03); }
@@ -208,6 +253,16 @@ function spawn(){
   const m = size/2 + 8;
   st.items.push({ type, x: m + Math.random()*(W - 2*m), y: -size, vy: (150 + Math.random()*70) * st.speed * Math.max(.85, H/760),
                   rot: (Math.random()-.5)*.6, vr: (Math.random()-.5)*1.4, size, wob: Math.random()*6 });
+}
+
+const CONF_COL = ['#a8ff4d','#73ff2f','#22e6ff','#ffffff','#00b4ff','#c1ff5e'];
+function confetti(x, y){
+  const n = matchMedia('(prefers-reduced-motion: reduce)').matches ? 20 : 80;
+  for (let i = 0; i < n; i++){
+    const a = -Math.PI/2 + (Math.random() - .5) * 2.2, v = 380 + Math.random()*520;
+    st.conf.push({ x: x + (Math.random()-.5)*60, y, vx: Math.cos(a)*v, vy: Math.sin(a)*v, r: Math.random()*6, vr: (Math.random()-.5)*14,
+                   w: 5 + Math.random()*6, h: 3 + Math.random()*4, c: CONF_COL[i % CONF_COL.length], t: 0, life: 1.4 + Math.random()*.8 });
+  }
 }
 
 function addPop(x, y, txt, col){ st.pops.push({x, y, txt, col, t: 0}); }
@@ -248,6 +303,8 @@ function update(dt){
   st.bugHit = Math.max(0, st.bugHit - dt*2);
   for (const p of st.pops) p.t += dt;
   st.pops = st.pops.filter(p => p.t < .9);
+  for (const c of st.conf){ c.vy += 900*dt; c.vx *= .99; c.x += c.vx*dt; c.y += c.vy*dt; c.r += c.vr*dt; c.t += dt; }
+  st.conf = st.conf.filter(c => c.t < c.life && c.y < H + 30);
   st.speed = 1 + st.sets*.12 + st.elapsed*.006;
 }
 
@@ -277,7 +334,7 @@ function catchItem(it, left, top){
   if (st.slots.e && st.slots.d1 && st.slots.d2){
     st.sets++; st.score += 100; st.time += 2; st.fest = 1.25; st.flash = 1;
     addPop(st.x, top - 40, 'RE:FEST +100', '#22e6ff');
-    [523,659,784,1046].forEach((f,i)=>tone(f,.16,'triangle',.11,i*.08));
+    bing(); confetti(st.x, top - 20);
     try { navigator.vibrate && navigator.vibrate([30,40,30]); } catch(e){}
   }
   updHud();
@@ -374,6 +431,15 @@ function draw(t){
   }
   ctx.restore();
 
+  // confetti
+  for (const c of st.conf){
+    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r);
+    ctx.globalAlpha = Math.min(1, (c.life - c.t) / .4);
+    ctx.fillStyle = c.c; ctx.fillRect(-c.w/2, -c.h/2, c.w, c.h * Math.abs(Math.cos(c.r*1.7)) + 1);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+
   // pops
   ctx.textAlign = 'center';
   for (const p of st.pops){
@@ -420,10 +486,12 @@ function startGame(){
   newGame(); hudCache = ''; updHud();
   $('start').hidden = true; $('end').hidden = true; $('hud').hidden = false;
   running = true; last = 0;
+  startMusic();
 }
 
 function endGame(){
   running = false;
+  stopMusic();
   const isBest = st.score > best;
   if (isBest){ best = st.score; try { localStorage.setItem('refest-best', best); } catch(e){} }
   window.claude?.hot?.snapshot?.(() => ({ best }));
